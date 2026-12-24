@@ -110,7 +110,10 @@ public class SessionServiceImpl implements ISessionService {
                 .id(sessionId)
                 .status("closed")
                 .updatedAt(LocalDateTime.now())
-                .build()).then();
+                .build())
+                // 关闭后让本地缓存失效，避免后续 getSession 命中旧缓存仍返回 active
+                .doOnSuccess(ignored -> sessionCache.remove(sessionId))
+                .then();
     }
 
     /**
