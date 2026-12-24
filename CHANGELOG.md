@@ -11,6 +11,21 @@
 
 - **ReAct 跨 step 重复工具调用防护**（2026-10-15）：`ReactExecutor` 新增跨步骤复用——已完成步骤里用相同「工具名+入参」执行过的调用，直接复用上次结果并附加「请勿重复调用，基于已有信息作答」提示，不再重复执行工具。解决真机并行 Workflow 中 query-a 反复查询同一歌手、直到第 4 步 LLM 30s 无响应超时（`LLM_TIMEOUT`）的问题；新增 `ReactExecutorTest` 覆盖复用逻辑（工具只执行 1 次 + 提示回灌）。music-agent `llm-timeout-ms` 30000→60000 增加并行/慢响应余量
 
+### 新增
+
+- **Workflow TOOL 节点正式启用**（2026-10-27，Phase 8 遗留项①）：移除 `WorkflowCompiler` 对 TOOL 类型的显式拒绝，改为校验 TOOL 节点必须声明 `agent-id`（工具作用域，从对应 Agent 的工具注册表取工具）+ `tool-name`（具体工具名）；`WorkflowScheduler` 新增 `runToolNode`——渲染 `input-template` 为工具入参 JSON 后调用 `IToolExecutorPort.executeWithMetadata(agentId, toolName, json)`，成功结果写黑板并按并行扇出决定下游，工具未注册/入参非法 JSON/业务失败（`success=false`）均归一化为 `NODE_FAILED`；`WorkflowNode` / `WorkflowConfigModel.NodeConfig` 增加 `toolName` 字段；前端 `index.html` 的实时轨迹与 inspector 增加 TOOL→「工具」标签。`WorkflowSchedulerTest` 新增 3 用例（成功渲染入参 / 业务失败 NODE_FAILED / 编译缺 tool-name 拒绝），共 15 用例全过
+
+- **工作流会话 react 段落库**（2026-10-27，Phase 8 遗留项②）：`WorkflowScheduler.runAgentNode` 在拿到 `ReactExecutionResult` 后，将 ReAct 过程级观测跨节点累加进 turn telemetry 的 `react` 段（steps 追加、`stepCount`/`totalToolCalls` 求和、时序取最早开始/最晚结束、`toolCalls` 以结果为权威源清空一次后追加、`reasoning` 取首个非空最终步骤思维链）；此前工作流会话仅落 `workflow` 段、react 段缺失，现多 Agent 工作流的推理/工具调用轨迹可随会话 metadata 一并持久化（token 用量已由 `UsageAccumulator` 统一累计，此处不重复写入）
+
+### 修复（真机验证发现，2026-10-27）
+
+- **`MessageMetadataCollectorImpl.createReact` 门槛缺陷**：原逻辑要求 `observabilityConfig.reactEnabled=true` 才落 react 段，但 WORKFLOW 会话的 target 非 AGENT、无 agent observability 配置 → react 段永远为 null（遗留项②的真机堵点）。改为与 reasoning/toolCalls 一致的 FALSE 语义：有 react 过程即落、显式关闭才不落。真机复验：单 AGENT 工作流 react 段完整（stepCount/steps/hadReasoning/durationMs），并行工作流跨节点累计正确（stepCount=6、totalToolCalls=6，两分支各自步骤均落）
+- **`createWorkflowNodes` 漏渲染 `routedToNodeIds`**：`NodeSummary` 数据有但 metadata 不输出，导致历史会话回放时前端 `computeJoinNodeIds` 拿不到扇出信息、并行扇出徽标退化为单箭头。补 `WORKFLOW_NODE_ROUTED_TO_IDS` 常量并输出，真机复验 dispatch 节点落库 `routedToNodeIds=[query-a, query-b]`
+
+### 真机验证（TOOL 节点，2026-10-27）
+
+- 新增示例 `agent-config/workflows/tool-music-workflow.yml`（TOOL 节点直调 `execute_skill_script` 查周杰伦歌曲 → AGENT 节点汇总）：TOOL 节点 180ms 确定性返回 4 首歌（与 catalog 完全一致、零 LLM 参与）、黑板传递到 AGENT 节点、`workflow.completed exitReason=COMPLETED`；SSE 全链路（workflow.node.started/completed + reasoning.delta + message.delta + turn.completed）正常
+
 ### 进行中
 
 - Phase 9 多模态支持（规划中）

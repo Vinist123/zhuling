@@ -1306,8 +1306,12 @@
                     nodes.forEach(node => {
                         const line = createElement('div', 'detail-note');
                         const route = describeWorkflowNode(node, joinIds.has(node.nodeId));
+                        const typeLabel = node.nodeType === 'AGENT' ? 'Agent'
+                            : node.nodeType === 'CONDITION' ? '条件路由'
+                                : node.nodeType === 'CODE' ? '代码'
+                                    : node.nodeType === 'TOOL' ? '工具' : (node.nodeType || '节点');
                         line.textContent = `#${node.index} · ${node.nodeName || node.nodeId}`
-                            + (node.nodeType ? ` · ${node.nodeType}` : '')
+                            + ` · ${typeLabel}`
                             + (node.success === false ? ' · 失败' : '')
                             + route
                             + (node.durationMs != null ? ` · ${formatDuration(node.durationMs)}` : '');
@@ -1727,7 +1731,8 @@
         header.appendChild(createElement('span', 'trace-indicator'));
         const typeLabel = payload.nodeType === 'AGENT' ? 'Agent'
             : payload.nodeType === 'CONDITION' ? '条件路由'
-                : payload.nodeType === 'CODE' ? '代码' : '节点';
+                : payload.nodeType === 'CODE' ? '代码'
+                    : payload.nodeType === 'TOOL' ? '工具' : '节点';
         header.appendChild(createElement('span', 'trace-detail',
             `Node ${index} · ${payload.nodeName || payload.nodeId || '未命名'} · ${typeLabel} · 执行中`));
         header.appendChild(createElement('time', '', formatTime()));

@@ -23,8 +23,8 @@ import java.util.Set;
  * <p>校验规则（任一失败即抛出 {@link IllegalStateException}，启动 fail-fast）：
  * <ol>
  *   <li>id/name/entry/nodes 非空；节点 id 唯一非空；entry 节点存在</li>
- *   <li>type 必须是 AGENT/CODE/TOOL/CONDITION 之一；TOOL 第一版暂未支持，显式拒绝</li>
- *   <li>AGENT 节点必须声明 agent-id；CODE/CONDITION 节点必须声明 component</li>
+ *   <li>type 必须是 AGENT/CODE/TOOL/CONDITION 之一</li>
+ *   <li>AGENT 节点必须声明 agent-id；TOOL 节点必须声明 agent-id（工具作用域）+ tool-name；CODE/CONDITION 节点必须声明 component</li>
  *   <li>边的 from/to 必须指向已存在节点；不允许自环</li>
  *   <li>非 CONDITION 节点出边必须全部无条件（可多条=并行扇出）；CONDITION 节点出边必须全部带唯一 when</li>
  *   <li>汇聚节点（≥2 条无条件入边）作为 Join 屏障，禁止同时接收并行分支与条件分支</li>
@@ -95,17 +95,25 @@ public class WorkflowCompiler {
             throw new IllegalStateException("Workflow 节点缺少 type: " + nodeConfig.getId()
                     + "，" + context);
         }
-        if (nodeConfig.getType() == WorkflowNodeType.TOOL) {
-            throw new IllegalStateException("TOOL 节点第一版暂未支持: " + nodeConfig.getId()
-                    + "，" + context);
-        }
-        if (nodeConfig.getType() == WorkflowNodeType.AGENT && isBlank(nodeConfig.getAgentId())) {
-            throw new IllegalStateException("AGENT 节点缺少 agent-id: " + nodeConfig.getId()
-                    + "，" + context);
-        }
-        if (nodeConfig.getType() != WorkflowNodeType.AGENT && isBlank(nodeConfig.getComponent())) {
-            throw new IllegalStateException(nodeConfig.getType() + " 节点缺少 component: "
-                    + nodeConfig.getId() + "，" + context);
+        if (nodeConfig.getType() == WorkflowNodeType.AGENT) {
+            if (isBlank(nodeConfig.getAgentId())) {
+                throw new IllegalStateException("AGENT 节点缺少 agent-id: " + nodeConfig.getId()
+                        + "，" + context);
+            }
+        } else if (nodeConfig.getType() == WorkflowNodeType.TOOL) {
+            if (isBlank(nodeConfig.getAgentId())) {
+                throw new IllegalStateException("TOOL 节点缺少 agent-id（工具作用域）: "
+                        + nodeConfig.getId() + "，" + context);
+            }
+            if (isBlank(nodeConfig.getToolName())) {
+                throw new IllegalStateException("TOOL 节点缺少 tool-name: " + nodeConfig.getId()
+                        + "，" + context);
+            }
+        } else {
+            if (isBlank(nodeConfig.getComponent())) {
+                throw new IllegalStateException(nodeConfig.getType() + " 节点缺少 component: "
+                        + nodeConfig.getId() + "，" + context);
+            }
         }
         return WorkflowNode.builder()
                 .nodeId(nodeConfig.getId())
@@ -113,6 +121,7 @@ public class WorkflowCompiler {
                 .type(nodeConfig.getType())
                 .agentId(nodeConfig.getAgentId())
                 .component(nodeConfig.getComponent())
+                .toolName(nodeConfig.getToolName())
                 .inputTemplate(nodeConfig.getInputTemplate())
                 .outputKey(nodeConfig.getOutputKey())
                 .outgoingEdges(new ArrayList<>())

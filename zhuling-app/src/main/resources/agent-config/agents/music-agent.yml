@@ -9,7 +9,7 @@ module:
     base-url: https://apihub.agnes-ai.com/v1
     api-key:
   chat-model:
-    model: agnes-2.0-flash
+    model: agnes-2.5-flash
   skills:
     - name: music-catalog
       enabled: true

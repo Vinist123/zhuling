@@ -110,6 +110,7 @@ public final class MessageMetadataKeys {
     public static final String WORKFLOW_NODE_TYPE = "nodeType";
     public static final String WORKFLOW_NODE_OUTPUT_PREVIEW = "outputPreview";
     public static final String WORKFLOW_NODE_ROUTED_TO = "routedToNodeId";
+    public static final String WORKFLOW_NODE_ROUTED_TO_IDS = "routedToNodeIds";
     public static final String WORKFLOW_NODE_DURATION_MS = "durationMs";
     public static final String WORKFLOW_NODE_SUCCESS = "success";
     public static final String WORKFLOW_NODE_ERROR = "error";

@@ -28,11 +28,14 @@ public class WorkflowNode {
     /** 节点类型 */
     private WorkflowNodeType type;
 
-    /** AGENT 节点：引用的已注册 Agent id */
+    /** AGENT 节点：引用的已注册 Agent id；TOOL 节点：工具作用域（从哪个 Agent 的工具注册表取工具） */
     private String agentId;
 
     /** CODE/TOOL/CONDITION 节点：显式注册的 Java 组件名 */
     private String component;
+
+    /** TOOL 节点：引用的已注册工具名（从 agentId 对应 Agent 的工具注册表解析） */
+    private String toolName;
 
     /**
      * AGENT 节点：输入模板，支持 {@code ${key}} 占位符，

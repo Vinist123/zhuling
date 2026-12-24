@@ -159,6 +159,7 @@ public class MessageMetadataCollectorImpl implements IMessageMetadataCollector {
             item.put(MessageMetadataKeys.WORKFLOW_NODE_TYPE, node.getNodeType());
             item.put(MessageMetadataKeys.WORKFLOW_NODE_OUTPUT_PREVIEW, node.getOutputPreview());
             item.put(MessageMetadataKeys.WORKFLOW_NODE_ROUTED_TO, node.getRoutedToNodeId());
+            item.put(MessageMetadataKeys.WORKFLOW_NODE_ROUTED_TO_IDS, node.getRoutedToNodeIds());
             item.put(MessageMetadataKeys.WORKFLOW_NODE_DURATION_MS, node.getDurationMs());
             item.put(MessageMetadataKeys.WORKFLOW_NODE_SUCCESS, node.getSuccess());
             item.put(MessageMetadataKeys.WORKFLOW_NODE_ERROR, node.getError());
@@ -291,9 +292,14 @@ public class MessageMetadataCollectorImpl implements IMessageMetadataCollector {
     }
 
     private Map<String, Object> createReact(TurnTelemetry telemetry, ModuleConfig.ObservabilityConfig observabilityConfig) {
-        boolean reactEnabled = observabilityConfig != null && Boolean.TRUE.equals(observabilityConfig.getReactEnabled());
         ReactProcessTelemetry react = telemetry != null ? telemetry.getReactProcess() : null;
-        if (!reactEnabled || react == null) {
+        if (react == null) {
+            return null;
+        }
+        // AGENT 会话：显式关闭 react 才不落；
+        // WORKFLOW 会话（target 非 AGENT，无 agent observability 配置）：有 react 过程即落，
+        // 否则工作流 AGENT 节点的 ReAct 轨迹永远进不了会话 metadata（与 reasoning/toolCalls 的 FALSE 语义对齐）
+        if (observabilityConfig != null && Boolean.FALSE.equals(observabilityConfig.getReactEnabled())) {
             return null;
         }
         LinkedHashMap<String, Object> reactSection = new LinkedHashMap<>();

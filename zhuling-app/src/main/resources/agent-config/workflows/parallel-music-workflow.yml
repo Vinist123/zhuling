@@ -1,0 +1,39 @@
+id: parallel-music-workflow
+name: 音乐并行点评（双歌手同时查）
+description: entry 并行扇出两个 AGENT 节点分别查询不同歌手 → Join CODE 节点汇聚黑板结果（多 Agent 协作示例）
+entry: dispatch
+state:
+  artistA: 周杰伦
+  artistB: 陈奕迅
+nodes:
+  - id: dispatch
+    name: 分发入口
+    type: CODE
+    component: musicDispatch
+    output-key: dispatch
+  - id: query-a
+    name: 查询歌手A
+    type: AGENT
+    agent-id: music-agent
+    input-template: "查询歌手 ${artistA} 一共有几首歌，列出歌名清单并说明总数"
+    output-key: queryA
+  - id: query-b
+    name: 查询歌手B
+    type: AGENT
+    agent-id: music-agent
+    input-template: "查询歌手 ${artistB} 一共有几首歌，列出歌名清单并说明总数"
+    output-key: queryB
+  - id: combine
+    name: 汇聚双歌手结果
+    type: CODE
+    component: musicParallelCombiner
+    output-key: review
+edges:
+  - from: dispatch
+    to: query-a
+  - from: dispatch
+    to: query-b
+  - from: query-a
+    to: combine
+  - from: query-b
+    to: combine

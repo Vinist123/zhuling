@@ -27,6 +27,9 @@ data/
 application-local.yml
 .env
 
+### Local-only skills (third-party license, not for public repo) ###
+zhuling-app/src/main/resources/agent-config/skills/pdf/
+
 ### Runtime artifacts ###
 *.pid
 *.seed

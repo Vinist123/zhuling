@@ -1,0 +1,23 @@
+id: tool-music-workflow
+name: 音乐工具直查（TOOL 节点演示）
+description: TOOL 节点直接调用 execute_skill_script 查询歌手歌曲（不经 LLM 决策的确定性调用）→ AGENT 节点汇总点评
+entry: fetch-songs
+state:
+  artist: 周杰伦
+nodes:
+  - id: fetch-songs
+    name: 直查歌手歌曲
+    type: TOOL
+    agent-id: music-agent
+    tool-name: execute_skill_script
+    input-template: '{"skillName":"music-catalog","scriptPath":"scripts/find-by-artist.py","arguments":["${artist}"]}'
+    output-key: songs
+  - id: summarize
+    name: 汇总点评
+    type: AGENT
+    agent-id: music-agent
+    input-template: "工具直接查询到歌手 ${artist} 的歌曲数据：${songs}。请用亲切友好的语气总结这位歌手的歌曲总数与代表作，禁止编造目录中不存在的歌曲。"
+    output-key: summary
+edges:
+  - from: fetch-songs
+    to: summarize

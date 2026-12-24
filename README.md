@@ -472,7 +472,7 @@ curl -N -X POST http://localhost:8091/api/v1/chat/stream \
 | Phase 6.5 | 可观测性增强 | ✅ |
 | Phase 6.6 | 多 Agent 运行时基础 | ✅ |
 | Phase 7 | ReAct 模式 | ✅ |
-| Phase 8 | 多 Agent 协同 | ⏳ |
+| Phase 8 | 多 Agent 协同 | ✅ |
 | Phase 9 | 多模态支持 | ⏳ |
 | Phase 10 | 测试与文档 | ⏳ |
 

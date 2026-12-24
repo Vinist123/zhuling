@@ -46,11 +46,14 @@ public class WorkflowConfigModel {
         /** 节点类型：AGENT / CODE / TOOL / CONDITION */
         private WorkflowNodeType type;
 
-        /** AGENT 节点：引用的已注册 Agent id */
+        /** AGENT 节点：引用的已注册 Agent id；TOOL 节点：工具作用域 */
         private String agentId;
 
         /** CODE/TOOL/CONDITION 节点：显式注册的 Java 组件名 */
         private String component;
+
+        /** TOOL 节点：引用的已注册工具名 */
+        private String toolName;
 
         /** AGENT 节点：输入模板，支持 ${key} 占位符 */
         private String inputTemplate;
