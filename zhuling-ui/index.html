@@ -1941,6 +1941,8 @@
     elements.sendBtn.addEventListener('click', sendMessage);
     elements.messageInput.addEventListener('input', resizeTextarea);
     elements.messageInput.addEventListener('keydown', event => {
+        // 中文输入法拼写过程中按 Enter 只是确认候选词，不应触发发送
+        if (event.isComposing || event.keyCode === 229) return;
         if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
             sendMessage();
