@@ -305,6 +305,16 @@ public class WorkflowScheduler implements IWorkflowScheduler {
         if (telemetry == null || result == null) {
             return;
         }
+        // 并行分支可能同时完成并回报各自节点的 ReAct 结果：同一 telemetry 上的
+        // reactProcess 合并与 toolCalls / reasoning 写入必须串行，避免读改写互相覆盖。
+        synchronized (telemetry) {
+            accumulateReactTelemetryLocked(result, policy, telemetry);
+        }
+    }
+
+    private void accumulateReactTelemetryLocked(ReactExecutionResult result,
+                                                ReactExecutionPolicy policy,
+                                                TurnTelemetry telemetry) {
         List<ReactStepSummary> newSteps = buildStepSummaries(result.getSteps());
         ReactProcessTelemetry existing = telemetry.getReactProcess();
         if (existing == null) {
@@ -545,7 +555,7 @@ public class WorkflowScheduler implements IWorkflowScheduler {
         private boolean hasUsage;
         private final List<ToolCallTelemetry> toolCalls = new ArrayList<>();
 
-        void accumulate(ReactExecutionResult result) {
+        synchronized void accumulate(ReactExecutionResult result) {
             if (result == null || result.getSteps() == null) {
                 return;
             }
@@ -596,11 +606,11 @@ public class WorkflowScheduler implements IWorkflowScheduler {
             return value.substring(0, maxLength);
         }
 
-        List<ToolCallTelemetry> getToolCalls() {
-            return toolCalls;
+        synchronized List<ToolCallTelemetry> getToolCalls() {
+            return new ArrayList<>(toolCalls);
         }
 
-        ChatUsageMetrics toMetrics() {
+        synchronized ChatUsageMetrics toMetrics() {
             if (!hasUsage) {
                 return null;
             }
