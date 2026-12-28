@@ -107,8 +107,8 @@ public class SessionRepositoryImpl implements ISessionRepository {
     private long countByUserId(String userId, String targetId, String status) {
         LambdaQueryWrapper<SessionPO> lqw = new LambdaQueryWrapper<>();
         lqw.eq(SessionPO::getUserId, userId)
-            .eq(SessionPO::getTargetId, targetId)
-            .eq(SessionPO::getStatus, status);
+            .eq(StringUtils.isNotBlank(targetId), SessionPO::getTargetId, targetId)
+            .eq(StringUtils.isNotBlank(status), SessionPO::getStatus, status);
         return sessionDao.selectCount(lqw);
     }
 
@@ -123,7 +123,7 @@ public class SessionRepositoryImpl implements ISessionRepository {
             .eq(StringUtils.isNotBlank(targetId), SessionPO::getTargetId, targetId)
             .eq(StringUtils.isNotBlank(status), SessionPO::getStatus, status)
             .orderByDesc(SessionPO::getCreatedAt)
-            .last(String.format("limit %d, %d", offset, pageSize));
+            .last(String.format("limit %d offset %d", pageSize, offset));
         return sessionDao.selectList(lqw);
     }
 
