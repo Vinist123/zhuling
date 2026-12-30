@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.vinist.domain.agent.model.AgentConfigModel;
+import com.vinist.domain.agent.model.ModuleConfig;
 import com.vinist.domain.agent.service.IAgentConfigService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -32,11 +34,13 @@ public class AgentConfigServiceImpl implements IAgentConfigService {
     private static final String CONFIG_LOCATION = "classpath*:agent-config/agents/*.yml";
 
     private final ResourceLoader resourceLoader;
+    private final Environment environment;
     private final ObjectMapper yamlMapper;
     private final Map<String, AgentConfigModel> configCache = new ConcurrentHashMap<>();
 
-    public AgentConfigServiceImpl(ResourceLoader resourceLoader) {
+    public AgentConfigServiceImpl(ResourceLoader resourceLoader, Environment environment) {
         this.resourceLoader = resourceLoader;
+        this.environment = environment;
         this.yamlMapper = new ObjectMapper(new YAMLFactory());
         this.yamlMapper.setPropertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE);
     }
@@ -69,6 +73,7 @@ public class AgentConfigServiceImpl implements IAgentConfigService {
             throw new IllegalStateException("Agent 配置解析失败: " + resource.getFilename(), e);
         }
 
+        resolveApiKey(config);
         validateConfig(config, resource.getFilename());
         AgentConfigModel previous = configCache.putIfAbsent(config.getId(), config);
         if (previous != null) {
@@ -77,6 +82,23 @@ public class AgentConfigServiceImpl implements IAgentConfigService {
         }
         log.info("加载 Agent 配置: id={}, name={}", config.getId(),
                 config.getAgent() != null ? config.getAgent().getAgentName() : null);
+    }
+
+    /**
+     * Agent 配置由 Jackson 直接反序列化，不走 Spring 属性解析。
+     * 因此 yml 中的 ${AI_API_KEY} 若不在此显式解析，只会作为普通字符串传给 OpenAiChatOptions。
+     * resolvePlaceholders 为宽松模式：环境变量缺失时原样保留，不会阻断启动（仅调用模型时 401）。
+     */
+    private void resolveApiKey(AgentConfigModel config) {
+        if (config == null || config.getModule() == null
+                || config.getModule().getAiApi() == null) {
+            return;
+        }
+        ModuleConfig.AiApiConfig aiApi = config.getModule().getAiApi();
+        String apiKey = aiApi.getApiKey();
+        if (apiKey != null && !apiKey.isBlank()) {
+            aiApi.setApiKey(environment.resolvePlaceholders(apiKey));
+        }
     }
 
     private void validateConfig(AgentConfigModel config, String resourceName) {

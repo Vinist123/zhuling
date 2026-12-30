@@ -176,7 +176,7 @@ agent:
 module:
   ai-api:
     base-url: https://your-api-provider.com/v1
-    api-key: sk-your-api-key
+    api-key: ${AI_API_KEY}
   chat-model:
     model: gpt-4o
   context:
@@ -222,7 +222,7 @@ module:
   # AI API connection
   ai-api:
     base-url: https://api.example.com/v1      # [required] API base URL
-    api-key: sk-xxx                            # [required] API Key
+    api-key: ${AI_API_KEY}                     # [required] API Key; ${ENV_VAR} is resolved from env vars
 
   # Model selection
   chat-model:
@@ -290,6 +290,7 @@ On startup the config is validated automatically:
 - `id` and `agent.agent-id` must not be empty
 - Agent IDs must be unique
 - `ai-api.base-url`, `ai-api.api-key`, `chat-model.model` are required
+- `ai-api.api-key` supports `${ENV_VAR}` placeholders resolved from environment variables on startup — **recommended to keep plaintext keys out of the repo**. If the variable is unset, the placeholder is kept as-is (startup is not blocked), but model calls will fail authentication
 - Referenced Skill package paths must exist
 - **Startup fails** on syntax errors or missing required fields
 - Failed external MCP connections mark only the affected Agent as `UNAVAILABLE`, without affecting other Agents
@@ -507,9 +508,14 @@ Features:
 | Phase 6.5 | Observability enhancement | ✅ |
 | Phase 6.6 | Multi-agent runtime foundation | ✅ |
 | Phase 7 | ReAct mode | ✅ |
-| Phase 8 | Multi-agent collaboration | ⏳ |
-| Phase 9 | Multimodal support | ⏳ |
-| Phase 10 | Testing & documentation | ⏳ |
+| Phase 8 | Multi-agent collaboration | ✅ |
+| Phase 9-A | Dependency decision & CI baseline | ✅ |
+| Phase 9-B | Evaluation & regression baseline | ⏳ |
+| Phase 9-C ~ 9-E | Context compaction / Hooks / Checkpoint | ⏳ |
+| Multimodal support | Optional, deferred | ⏸ |
+
+> From Phase 9 the roadmap shifts to "configuration-driven + production-ready runtime quality":
+> the entry point and engines stay unchanged, new capabilities are declared as optional YAML sections.
 
 ## 🤝 Contributing
 

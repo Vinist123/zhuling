@@ -143,7 +143,7 @@ agent:
 module:
   ai-api:
     base-url: https://your-api-provider.com/v1
-    api-key: sk-your-api-key
+    api-key: ${AI_API_KEY}
   chat-model:
     model: gpt-4o
   context:
@@ -189,7 +189,7 @@ module:
   # AI API 连接
   ai-api:
     base-url: https://api.example.com/v1      # [必填] API 基地址
-    api-key: sk-xxx                            # [必填] API Key
+    api-key: ${AI_API_KEY}                     # [必填] API Key，支持 ${ENV_VAR} 从环境变量读取
 
   # 模型选择
   chat-model:
@@ -256,6 +256,7 @@ module:
 - `id`、`agent.agent-id` 不能为空
 - Agent ID 不能重复
 - `ai-api.base-url`、`ai-api.api-key`、`chat-model.model` 为必填
+- `ai-api.api-key` 支持 `${ENV_VAR}` 占位符（启动时由环境变量解析），**推荐用此方式避免明文密钥入库**；环境变量未设置时占位符原样保留，不影响启动，但调用模型会鉴权失败
 - 引用的 Skill 包路径必须存在
 - 配置语法错误或缺少必填项时**启动失败**
 - 外部 MCP 连接失败时仅将对应 Agent 标记为 `UNAVAILABLE`，不影响其他 Agent
@@ -473,8 +474,13 @@ curl -N -X POST http://localhost:8091/api/v1/chat/stream \
 | Phase 6.6 | 多 Agent 运行时基础 | ✅ |
 | Phase 7 | ReAct 模式 | ✅ |
 | Phase 8 | 多 Agent 协同 | ✅ |
-| Phase 9 | 多模态支持 | ⏳ |
-| Phase 10 | 测试与文档 | ⏳ |
+| Phase 9-A | 依赖决策与 CI 基线 | ✅ |
+| Phase 9-B | 评测与回归基线 | ⏳ |
+| Phase 9-C ~ 9-E | 记忆压缩 / Hooks 门禁 / Checkpoint | ⏳ |
+| 多模态支持 | 可选后置 | ⏸ |
+
+> Phase 9 起按「配置驱动 + 生产可用的运行时质量」重排：入口不变、引擎不变、价值区后移。
+> 新增能力均为可选 yml 声明，不写即走默认行为；文档与测试随各批次交付。
 
 ## 🤝 贡献指南
 

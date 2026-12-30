@@ -9,9 +9,14 @@
 
 ### 修复
 
+- **修复清空密钥后应用无法启动 + 环境变量占位符失效**（2026-12-30）：`music-agent.yml` 的 `api-key` 被清理为空值后，`AgentConfigServiceImpl.validateConfig` 的必填校验在 `@PostConstruct` 阶段抛出 `IllegalStateException: Agent 配置缺少 module.ai-api 或 module.chat-model.model: music-agent.yml`，导致整条 Bean 依赖链失败、应用启动中止；即直接从仓库 clone 后不做任何配置就无法启动。同时发现 yml 中的 `${AI_API_KEY}` 原本只是 Jackson 反序列化得到的**普通字符串**（配置不走 Spring 属性解析），虽能骗过非空校验，但传给 `OpenAiChatOptions.apiKey()` 后调用模型必然 401。修复：`AgentConfigServiceImpl` 注入 `Environment`，在校验前用 `resolvePlaceholders` 解析 `api-key`（宽松模式，环境变量缺失时原样保留、不阻断启动）；`music-agent.yml` 的 `api-key` 对齐为 `${AI_API_KEY}`。现启动实测 `Started Application`、2 个 Agent 配置加载成功、`/api/v1/chat-targets` 返回 5 个目标全部 `AVAILABLE`；`mvn clean test` 20/20 通过。启动前在 IDE 运行配置中添加环境变量 `AI_API_KEY=<真实值>` 即可（不落盘、不进仓库）
+
 - **ReAct 跨 step 重复工具调用防护**（2026-10-15）：`ReactExecutor` 新增跨步骤复用——已完成步骤里用相同「工具名+入参」执行过的调用，直接复用上次结果并附加「请勿重复调用，基于已有信息作答」提示，不再重复执行工具。解决真机并行 Workflow 中 query-a 反复查询同一歌手、直到第 4 步 LLM 30s 无响应超时（`LLM_TIMEOUT`）的问题；新增 `ReactExecutorTest` 覆盖复用逻辑（工具只执行 1 次 + 提示回灌）。music-agent `llm-timeout-ms` 30000→60000 增加并行/慢响应余量
 
 ### 新增
+
+- **CI 基线与依赖升级（2026-12-30，Phase 9-A）**：新增 `.github/workflows/ci.yml`（push / pull_request 到 master、dev + 手动触发，JDK 21 + Maven 缓存，执行 `mvn -B -ntp clean test`）；`spring-ai-bom` 由 `2.0.1-SNAPSHOT` 升至 `2.1.1` GA（隔离副本实测**零代码适配**、`mvn clean test` 20/20 通过、依赖树确认全部解析为 2.1.1）；`nexus-aliyun` 仓库由 http 改为 https，兼容 GitHub Actions 自带 Maven 3.9 的 HTTP blocker。决策为「**升依赖不换架构**」——只升 BOM，不引入官方 Agent / Session / compaction 抽象，自研 harness 保持独立
+- **Phase 9 按方向 2 重排（2026-12-30）**：原 Phase 9 多模态降为可选后置、原 Phase 10 测试与文档拆入各批次；新阶段 9-A~9-E 聚焦运行时质量/治理层（评测与回归基线、记忆压缩与上下文工程、Agent 生命周期 Hooks 与权限门禁、Checkpoint 与断点恢复）。叙事由「配置写好就能开发 Agent」调整为「配置驱动 + 生产可用的运行时质量」，入口（yml 装配、ReAct/Workflow 引擎）不变，新增能力全部为可选 yml 声明段，不写即走默认行为。README、README_EN、`docs/DEVELOPMENT_PLAN.md` 已同步
 
 - **Workflow TOOL 节点正式启用**（2026-10-27，Phase 8 遗留项①）：移除 `WorkflowCompiler` 对 TOOL 类型的显式拒绝，改为校验 TOOL 节点必须声明 `agent-id`（工具作用域，从对应 Agent 的工具注册表取工具）+ `tool-name`（具体工具名）；`WorkflowScheduler` 新增 `runToolNode`——渲染 `input-template` 为工具入参 JSON 后调用 `IToolExecutorPort.executeWithMetadata(agentId, toolName, json)`，成功结果写黑板并按并行扇出决定下游，工具未注册/入参非法 JSON/业务失败（`success=false`）均归一化为 `NODE_FAILED`；`WorkflowNode` / `WorkflowConfigModel.NodeConfig` 增加 `toolName` 字段；前端 `index.html` 的实时轨迹与 inspector 增加 TOOL→「工具」标签。`WorkflowSchedulerTest` 新增 3 用例（成功渲染入参 / 业务失败 NODE_FAILED / 编译缺 tool-name 拒绝），共 15 用例全过
 
@@ -26,9 +31,11 @@
 
 - 新增示例 `agent-config/workflows/tool-music-workflow.yml`（TOOL 节点直调 `execute_skill_script` 查周杰伦歌曲 → AGENT 节点汇总）：TOOL 节点 180ms 确定性返回 4 首歌（与 catalog 完全一致、零 LLM 参与）、黑板传递到 AGENT 节点、`workflow.completed exitReason=COMPLETED`；SSE 全链路（workflow.node.started/completed + reasoning.delta + message.delta + turn.completed）正常
 
-### 进行中
+### 进行中 / 下一批次
 
-- Phase 9 多模态支持（规划中）
+- Phase 9-B 评测与回归基线（下一批次）：先定评测集格式与指标，复用落库轨迹做回放，回归基线接入 CI
+- CI 首次运行验证通过后，在 ruleset `Protect master` 开启 `Require status checks to pass`
+- 多模态支持暂缓（Spring AI 原生支持，属补基线）
 
 ## [Phase 8 · 并行分支与 Join] - 2026-10-15
 

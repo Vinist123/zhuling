@@ -7,7 +7,7 @@ agent:
 module:
   ai-api:
     base-url: https://apihub.agnes-ai.com/v1
-    api-key:
+    api-key: ${AI_API_KEY}
   chat-model:
     model: agnes-2.5-flash
   skills:
