@@ -1,0 +1,157 @@
+{
+  "schemaVersion": "v1",
+  "recordType": "chat-observability",
+  "messageRole": "assistant",
+  "status": "success",
+  "sessionId": "ses-workflow-parallel-001",
+  "targetId": "parallel-music-workflow",
+  "targetType": "WORKFLOW",
+  "agentId": null,
+  "stream": true,
+  "model": {
+    "name": "agnes-2.5-flash",
+    "baseUrl": "https://apihub.agnes-ai.com/v1"
+  },
+  "observability": null,
+  "trace": {
+    "traceId": "tr-workflow-parallel-001",
+    "requestId": "req-workflow-parallel-001",
+    "turnId": "turn-workflow-parallel-001"
+  },
+  "context": {
+    "availableMessageCount": 1,
+    "includedMessageCount": 1,
+    "promptCharacterCount": 1460,
+    "estimatedPromptTokens": 730,
+    "contextWindowTokens": 128000,
+    "contextUtilizationRatio": 0.0057
+  },
+  "reasoning": {
+    "status": "stable",
+    "note": null,
+    "content": "两个分支分别查询歌手，汇聚后生成对比点评。",
+    "contentTruncated": false
+  },
+  "toolCalls": [
+    {
+      "toolName": "execute_skill_script",
+      "toolType": "SKILL",
+      "serverName": null,
+      "inputPreview": "{\"singer\":\"周杰伦\"}",
+      "outputPreview": "[\"七里香\",\"晴天\"]",
+      "durationMs": 180,
+      "success": true
+    },
+    {
+      "toolName": "execute_skill_script",
+      "toolType": "SKILL",
+      "serverName": null,
+      "inputPreview": "{\"singer\":\"林俊杰\"}",
+      "outputPreview": "[\"江南\",\"曹操\"]",
+      "durationMs": 190,
+      "success": true
+    },
+    {
+      "toolName": "execute_skill_script",
+      "toolType": "SKILL",
+      "serverName": null,
+      "inputPreview": "{\"singer\":\"周杰伦\"}",
+      "outputPreview": "[\"七里香\",\"晴天\"]",
+      "durationMs": 175,
+      "success": true
+    }
+  ],
+  "react": {
+    "exitReason": "COMPLETED",
+    "stepCount": 6,
+    "totalToolCalls": 3,
+    "maxSteps": 10,
+    "maxToolCalls": 5,
+    "llmTimeoutMs": 60000,
+    "startedAt": "2026-12-30T06:12:00Z",
+    "finishedAt": "2026-12-30T06:12:18.400Z",
+    "durationMs": 18400,
+    "errorMessage": null,
+    "steps": [
+      {"index": 0, "toolCallCount": 1, "toolNames": ["execute_skill_script"], "failedToolCount": 0, "hadReasoning": true, "contentLength": 0},
+      {"index": 1, "toolCallCount": 0, "toolNames": [], "failedToolCount": 0, "hadReasoning": true, "contentLength": 42},
+      {"index": 2, "toolCallCount": 1, "toolNames": ["execute_skill_script"], "failedToolCount": 0, "hadReasoning": true, "contentLength": 0},
+      {"index": 3, "toolCallCount": 0, "toolNames": [], "failedToolCount": 0, "hadReasoning": true, "contentLength": 38},
+      {"index": 4, "toolCallCount": 1, "toolNames": ["execute_skill_script"], "failedToolCount": 0, "hadReasoning": true, "contentLength": 0},
+      {"index": 5, "toolCallCount": 0, "toolNames": [], "failedToolCount": 0, "hadReasoning": true, "contentLength": 120}
+    ]
+  },
+  "workflow": {
+    "exitReason": "COMPLETED",
+    "nodeCount": 4,
+    "durationMs": 18600,
+    "errorMessage": null,
+    "nodes": [
+      {
+        "index": 0,
+        "nodeId": "dispatch",
+        "nodeName": "分发",
+        "nodeType": "AGENT",
+        "outputPreview": "分别查询两位歌手",
+        "routedToNodeId": "query-a",
+        "routedToNodeIds": ["query-a", "query-b"],
+        "durationMs": 2100,
+        "success": true,
+        "error": null
+      },
+      {
+        "index": 1,
+        "nodeId": "query-a",
+        "nodeName": "查周杰伦",
+        "nodeType": "AGENT",
+        "outputPreview": "七里香、晴天",
+        "routedToNodeId": "join",
+        "routedToNodeIds": ["join"],
+        "durationMs": 6200,
+        "success": true,
+        "error": null
+      },
+      {
+        "index": 2,
+        "nodeId": "query-b",
+        "nodeName": "查林俊杰",
+        "nodeType": "AGENT",
+        "outputPreview": "江南、曹操",
+        "routedToNodeId": "join",
+        "routedToNodeIds": ["join"],
+        "durationMs": 6400,
+        "success": true,
+        "error": null
+      },
+      {
+        "index": 3,
+        "nodeId": "join",
+        "nodeName": "汇聚点评",
+        "nodeType": "CODE",
+        "outputPreview": "并行汇总结果",
+        "routedToNodeId": null,
+        "routedToNodeIds": [],
+        "durationMs": 180,
+        "success": true,
+        "error": null
+      }
+    ]
+  },
+  "timing": {
+    "startedAt": "2026-12-30T06:12:00Z",
+    "finishedAt": "2026-12-30T06:12:18.600Z",
+    "durationMs": 18600
+  },
+  "payload": {
+    "contentLength": 240,
+    "contentTruncated": false
+  },
+  "usage": {
+    "promptTokens": 8200,
+    "completionTokens": 3100,
+    "totalTokens": 11300
+  },
+  "error": null,
+  "ext": {},
+  "evalOutput": "两位歌手的曲库对比已完成：周杰伦 4 首、林俊杰 4 首，汇聚节点已生成点评。"
+}

@@ -9,11 +9,15 @@
 
 ### 修复
 
+- **修复 9-B 引入的运行期依赖缺失**（2026-12-30）：9-B 为评测集 yml 解析在 `zhuling-app/pom.xml` 显式声明了 `jackson-dataformat-yaml` 的 **test** scope，按 Maven 依赖调解「直接声明优先于传递依赖」，把 `zhuling-infrastructure`（`AgentConfigServiceImpl` 的 `new ObjectMapper(new YAMLFactory())` 所在模块）传递过来的 **compile** 依赖降级成了 test，导致测试期正常（`mvn clean test` 32/32 通过）、运行期 `NoClassDefFoundError: com/fasterxml/jackson/dataformat/yaml/YAMLFactory`，整条 Bean 依赖链创建失败、IDEA 启动中止。修复：移除 app 模块的重复声明，由 infrastructure 的 compile 依赖正常传递（版本仍由根 pom 的 `2.17.2` 管理）。实测：fat jar 内含 `jackson-dataformat-yaml-2.17.2.jar`，`--spring.profiles.active=local` 启动 `Started Application in 3.555s`、加载 2 个 Agent 配置、`/api/v1/chat-targets` 返回 5 个目标全部 `AVAILABLE`；`mvn clean test` 32/32 通过
+
 - **修复清空密钥后应用无法启动 + 环境变量占位符失效**（2026-12-30）：`music-agent.yml` 的 `api-key` 被清理为空值后，`AgentConfigServiceImpl.validateConfig` 的必填校验在 `@PostConstruct` 阶段抛出 `IllegalStateException: Agent 配置缺少 module.ai-api 或 module.chat-model.model: music-agent.yml`，导致整条 Bean 依赖链失败、应用启动中止；即直接从仓库 clone 后不做任何配置就无法启动。同时发现 yml 中的 `${AI_API_KEY}` 原本只是 Jackson 反序列化得到的**普通字符串**（配置不走 Spring 属性解析），虽能骗过非空校验，但传给 `OpenAiChatOptions.apiKey()` 后调用模型必然 401。修复：`AgentConfigServiceImpl` 注入 `Environment`，在校验前用 `resolvePlaceholders` 解析 `api-key`（宽松模式，环境变量缺失时原样保留、不阻断启动）；`music-agent.yml` 的 `api-key` 对齐为 `${AI_API_KEY}`。现启动实测 `Started Application`、2 个 Agent 配置加载成功、`/api/v1/chat-targets` 返回 5 个目标全部 `AVAILABLE`；`mvn clean test` 20/20 通过。启动前在 IDE 运行配置中添加环境变量 `AI_API_KEY=<真实值>` 即可（不落盘、不进仓库）
 
 - **ReAct 跨 step 重复工具调用防护**（2026-10-15）：`ReactExecutor` 新增跨步骤复用——已完成步骤里用相同「工具名+入参」执行过的调用，直接复用上次结果并附加「请勿重复调用，基于已有信息作答」提示，不再重复执行工具。解决真机并行 Workflow 中 query-a 反复查询同一歌手、直到第 4 步 LLM 30s 无响应超时（`LLM_TIMEOUT`）的问题；新增 `ReactExecutorTest` 覆盖复用逻辑（工具只执行 1 次 + 提示回灌）。music-agent `llm-timeout-ms` 30000→60000 增加并行/慢响应余量
 
 ### 新增
+
+- **评测与回归基线（2026-12-30，Phase 9-B）**：新增离线轨迹回放评测层（`zhuling-app/src/test/java/com/vinist/eval/`）——`EvalModels` / `TraceReplay` / `EvalEngine` + `EvalSuiteTest`（JUnit5 动态测试逐 case）/ `EvalEngineTest`（9 个自测）；**只读消费** `MessageMetadataKeys` v1 落库 schema，不新增模块、不改生产代码与采集契约。评测集格式 v1（规范见 `zhuling-app/src/test/resources/eval/README.md`）：suite yml 声明 case + expect 断言，轨迹 fixture 符合 v1 metadata schema（`evalOutput` 承载正文回放补充），baseline JSON 记录指标快照 + 容差（整数型绝对容差、成本型比例容差），**只拦退化、变好不报错**。3 个用例覆盖单 Agent ReAct / 并行工作流 Join / LLM 超时；指标含 status、exitReason、stepCount、totalToolCalls、toolNames、failedToolCount、totalTokens、durationMs、nodeCount、nodeTypes 等；基线指标在轨迹中缺失也会报错，可防采集侧字段被无声改坏。CI 新增 `Eval & Regression` job，与 `Build & Test (JDK 21)` 共同构成 status checks。实测 12/12 通过、suite 3/3。边界：CI 无密钥/网络/DB，为**离线回放**，在线采集（真跑 Agent 产出轨迹）留后续，格式已预留
 
 - **CI 基线与依赖升级（2026-12-30，Phase 9-A）**：新增 `.github/workflows/ci.yml`（push / pull_request 到 master、dev + 手动触发，JDK 21 + Maven 缓存，执行 `mvn -B -ntp clean test`）；`spring-ai-bom` 由 `2.0.1-SNAPSHOT` 升至 `2.1.1` GA（隔离副本实测**零代码适配**、`mvn clean test` 20/20 通过、依赖树确认全部解析为 2.1.1）；`nexus-aliyun` 仓库由 http 改为 https，兼容 GitHub Actions 自带 Maven 3.9 的 HTTP blocker。决策为「**升依赖不换架构**」——只升 BOM，不引入官方 Agent / Session / compaction 抽象，自研 harness 保持独立
 - **Phase 9 按方向 2 重排（2026-12-30）**：原 Phase 9 多模态降为可选后置、原 Phase 10 测试与文档拆入各批次；新阶段 9-A~9-E 聚焦运行时质量/治理层（评测与回归基线、记忆压缩与上下文工程、Agent 生命周期 Hooks 与权限门禁、Checkpoint 与断点恢复）。叙事由「配置写好就能开发 Agent」调整为「配置驱动 + 生产可用的运行时质量」，入口（yml 装配、ReAct/Workflow 引擎）不变，新增能力全部为可选 yml 声明段，不写即走默认行为。README、README_EN、`docs/DEVELOPMENT_PLAN.md` 已同步
@@ -33,8 +37,9 @@
 
 ### 进行中 / 下一批次
 
-- Phase 9-B 评测与回归基线（下一批次）：先定评测集格式与指标，复用落库轨迹做回放，回归基线接入 CI
-- CI 首次运行验证通过后，在 ruleset `Protect master` 开启 `Require status checks to pass`
+- Phase 9-C 记忆压缩与上下文工程（下一批次）：把 `ChatServiceImpl.limitHistory()` 升格成压缩策略链 + token 预算，已有 `ModuleConfig.ContextConfig` 字段可复用
+- ruleset `Protect master` 已生效：`required_status_checks` 填入 `Build & Test (JDK 21)`、`Require a pull request before merging`（approvals=0）、保留 Repository admin 的 `pull_request` bypass；`Eval & Regression` 需待 9-B 提交 push、CI 首次跑过该 job 后再补进列表
+- CI 首次运行已验证通过（2026-12-30，workflow `CI` 首个 run conclusion=success）
 - 多模态支持暂缓（Spring AI 原生支持，属补基线）
 
 ## [Phase 8 · 并行分支与 Join] - 2026-10-15

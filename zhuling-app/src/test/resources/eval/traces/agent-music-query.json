@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "v1",
+  "recordType": "chat-observability",
+  "messageRole": "assistant",
+  "status": "success",
+  "sessionId": "ses-agent-music-001",
+  "targetId": "music-agent",
+  "targetType": "AGENT",
+  "agentId": "music-agent",
+  "stream": false,
+  "model": {
+    "name": "agnes-2.5-flash",
+    "baseUrl": "https://apihub.agnes-ai.com/v1"
+  },
+  "observability": {
+    "reactEnabled": true,
+    "reasoningContentEnabled": true,
+    "toolCallEnabled": true
+  },
+  "trace": {
+    "traceId": "tr-agent-music-001",
+    "requestId": "req-agent-music-001",
+    "turnId": "turn-agent-music-001"
+  },
+  "context": {
+    "availableMessageCount": 1,
+    "includedMessageCount": 1,
+    "promptCharacterCount": 820,
+    "estimatedPromptTokens": 410,
+    "contextWindowTokens": 128000,
+    "contextUtilizationRatio": 0.0032
+  },
+  "reasoning": {
+    "status": "stable",
+    "note": null,
+    "content": "用户想查周杰伦的歌曲，应当调用 Skill 脚本查询曲库，不能凭记忆编造。",
+    "contentTruncated": false
+  },
+  "toolCalls": [
+    {
+      "toolName": "execute_skill_script",
+      "toolType": "SKILL",
+      "serverName": null,
+      "inputPreview": "{\"singer\":\"周杰伦\"}",
+      "outputPreview": "[\"七里香\",\"晴天\",\"夜曲\",\"以父之名\"]",
+      "durationMs": 180,
+      "success": true
+    }
+  ],
+  "react": {
+    "exitReason": "COMPLETED",
+    "stepCount": 2,
+    "totalToolCalls": 1,
+    "maxSteps": 10,
+    "maxToolCalls": 5,
+    "llmTimeoutMs": 60000,
+    "startedAt": "2026-12-30T06:10:00Z",
+    "finishedAt": "2026-12-30T06:10:04.200Z",
+    "durationMs": 4200,
+    "errorMessage": null,
+    "steps": [
+      {
+        "index": 0,
+        "toolCallCount": 1,
+        "toolNames": ["execute_skill_script"],
+        "failedToolCount": 0,
+        "hadReasoning": true,
+        "contentLength": 0
+      },
+      {
+        "index": 1,
+        "toolCallCount": 0,
+        "toolNames": [],
+        "failedToolCount": 0,
+        "hadReasoning": true,
+        "contentLength": 86
+      }
+    ]
+  },
+  "workflow": null,
+  "timing": {
+    "startedAt": "2026-12-30T06:10:00Z",
+    "finishedAt": "2026-12-30T06:10:04.300Z",
+    "durationMs": 4300
+  },
+  "payload": {
+    "contentLength": 86,
+    "contentTruncated": false
+  },
+  "usage": {
+    "promptTokens": 2100,
+    "completionTokens": 1020,
+    "totalTokens": 3120
+  },
+  "error": null,
+  "ext": {},
+  "evalOutput": "查到啦～周杰伦的歌曲有：七里香、晴天、夜曲、以父之名，一共 4 首哦！"
+}

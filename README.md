@@ -475,12 +475,29 @@ curl -N -X POST http://localhost:8091/api/v1/chat/stream \
 | Phase 7 | ReAct 模式 | ✅ |
 | Phase 8 | 多 Agent 协同 | ✅ |
 | Phase 9-A | 依赖决策与 CI 基线 | ✅ |
-| Phase 9-B | 评测与回归基线 | ⏳ |
+| Phase 9-B | 评测与回归基线 | ✅ |
 | Phase 9-C ~ 9-E | 记忆压缩 / Hooks 门禁 / Checkpoint | ⏳ |
 | 多模态支持 | 可选后置 | ⏸ |
 
 > Phase 9 起按「配置驱动 + 生产可用的运行时质量」重排：入口不变、引擎不变、价值区后移。
 > 新增能力均为可选 yml 声明，不写即走默认行为；文档与测试随各批次交付。
+
+### 🧪 评测与回归基线（9-B）
+
+评测采用**离线轨迹回放**：以落库的 assistant 消息 metadata（`schemaVersion=v1`）还原成可度量指标，再跑硬断言与回归基线，**不依赖真实 LLM、网络或数据库**。
+
+```bash
+mvn -pl zhuling-app -am test -Dtest=EvalSuiteTest -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+| 位置 | 内容 |
+|---|---|
+| `zhuling-app/src/test/resources/eval/suites/` | 评测集 yml（case + expect 断言） |
+| `.../eval/traces/` | 符合 v1 schema 的轨迹样本 |
+| `.../eval/baselines/` | 指标快照 + 容差（只拦"变差"，变好不报错） |
+| `.../eval/README.md` | 格式规范 v1 与新增用例步骤 |
+
+CI 中对应独立 job `Eval & Regression`，与 `Build & Test (JDK 21)` 共同构成分支保护的 status checks。当前为离线回放；在线采集（真跑 Agent 产出轨迹）格式已预留。
 
 ## 🤝 贡献指南
 

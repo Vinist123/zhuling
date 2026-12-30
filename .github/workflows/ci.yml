@@ -31,3 +31,20 @@ jobs:
 
       - name: Build and test
         run: mvn -B -ntp clean test
+
+  eval:
+    name: Eval & Regression
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run eval suite
+        run: mvn -B -ntp -pl zhuling-app -am test -Dtest=EvalSuiteTest -Dsurefire.failIfNoSpecifiedTests=false
