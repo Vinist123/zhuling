@@ -1,0 +1,41 @@
+schema-version: 1
+suite: zhuling-regression
+description: 铸灵运行时质量回归基线（离线轨迹回放，不依赖真实 LLM / DB）
+
+cases:
+  - id: agent-music-query
+    description: 单 Agent ReAct 工具查询后正常收敛
+    fixture: traces/agent-music-query.json
+    expect:
+      status: success
+      exit-reason: COMPLETED
+      max-step-count: 3
+      max-total-tool-calls: 2
+      max-total-tokens: 6000
+      max-duration-ms: 30000
+      required-tool-names: [execute_skill_script]
+      no-failed-tools: true
+      required-output-substrings: [七里香]
+
+  - id: workflow-parallel-join
+    description: 并行工作流双分支汇聚，跨节点遥测完整累加
+    fixture: traces/workflow-parallel-join.json
+    expect:
+      status: success
+      workflow-exit-reason: COMPLETED
+      max-step-count: 8
+      max-total-tool-calls: 8
+      max-total-tokens: 16000
+      max-duration-ms: 90000
+      required-node-types: [AGENT, CODE]
+      required-tool-names: [execute_skill_script]
+      no-failed-tools: true
+
+  - id: agent-llm-timeout
+    description: LLM 超时归一化，轨迹可回放且不带成功态
+    fixture: traces/agent-llm-timeout.json
+    expect:
+      status: error
+      exit-reason: LLM_TIMEOUT
+      max-step-count: 4
+      forbidden-tool-names: [delete_anything]

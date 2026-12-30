@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "suite": "zhuling-regression",
+  "tolerance": {
+    "stepCount": 1,
+    "totalToolCalls": 1,
+    "nodeCount": 0,
+    "totalTokensRatio": 0.25,
+    "durationMsRatio": 0.50
+  },
+  "cases": {
+    "agent-music-query": {
+      "stepCount": 2,
+      "totalToolCalls": 1,
+      "totalTokens": 3120,
+      "durationMs": 4300,
+      "failedToolCount": 0
+    },
+    "workflow-parallel-join": {
+      "stepCount": 6,
+      "totalToolCalls": 3,
+      "totalTokens": 11300,
+      "durationMs": 18600,
+      "nodeCount": 4,
+      "failedToolCount": 0
+    },
+    "agent-llm-timeout": {
+      "stepCount": 3,
+      "totalToolCalls": 1,
+      "totalTokens": 4700,
+      "durationMs": 60350,
+      "failedToolCount": 0
+    }
+  }
+}

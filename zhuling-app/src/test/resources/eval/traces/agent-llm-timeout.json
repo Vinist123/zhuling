@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "v1",
+  "recordType": "chat-observability",
+  "messageRole": "assistant",
+  "status": "error",
+  "sessionId": "ses-agent-timeout-001",
+  "targetId": "music-agent",
+  "targetType": "AGENT",
+  "agentId": "music-agent",
+  "stream": false,
+  "model": {
+    "name": "agnes-2.5-flash",
+    "baseUrl": "https://apihub.agnes-ai.com/v1"
+  },
+  "observability": {
+    "reactEnabled": true,
+    "reasoningContentEnabled": true,
+    "toolCallEnabled": true
+  },
+  "trace": {
+    "traceId": "tr-agent-timeout-001",
+    "requestId": "req-agent-timeout-001",
+    "turnId": "turn-agent-timeout-001"
+  },
+  "context": {
+    "availableMessageCount": 6,
+    "includedMessageCount": 2,
+    "promptCharacterCount": 9400,
+    "estimatedPromptTokens": 4700,
+    "contextWindowTokens": 128000,
+    "contextUtilizationRatio": 0.0367
+  },
+  "reasoning": {
+    "status": "unstable",
+    "note": "LLM_TIMEOUT",
+    "content": null,
+    "contentTruncated": false
+  },
+  "toolCalls": [
+    {
+      "toolName": "execute_skill_script",
+      "toolType": "SKILL",
+      "serverName": null,
+      "inputPreview": "{\"singer\":\"周杰伦\"}",
+      "outputPreview": "[\"七里香\",\"晴天\"]",
+      "durationMs": 180,
+      "success": true
+    }
+  ],
+  "react": {
+    "exitReason": "LLM_TIMEOUT",
+    "stepCount": 3,
+    "totalToolCalls": 1,
+    "maxSteps": 10,
+    "maxToolCalls": 5,
+    "llmTimeoutMs": 60000,
+    "startedAt": "2026-12-30T06:20:00Z",
+    "finishedAt": "2026-12-30T06:21:00.300Z",
+    "durationMs": 60300,
+    "errorMessage": "LLM_TIMEOUT",
+    "steps": [
+      {"index": 0, "toolCallCount": 1, "toolNames": ["execute_skill_script"], "failedToolCount": 0, "hadReasoning": true, "contentLength": 0},
+      {"index": 1, "toolCallCount": 0, "toolNames": [], "failedToolCount": 0, "hadReasoning": true, "contentLength": 32},
+      {"index": 2, "toolCallCount": 0, "toolNames": [], "failedToolCount": 0, "hadReasoning": false, "contentLength": 0}
+    ]
+  },
+  "workflow": null,
+  "timing": {
+    "startedAt": "2026-12-30T06:20:00Z",
+    "finishedAt": "2026-12-30T06:21:00.350Z",
+    "durationMs": 60350
+  },
+  "payload": {
+    "contentLength": 0,
+    "contentTruncated": false
+  },
+  "usage": {
+    "promptTokens": 4700,
+    "completionTokens": 0,
+    "totalTokens": 4700
+  },
+  "error": {
+    "type": "java.util.concurrent.TimeoutException",
+    "message": "LLM_TIMEOUT",
+    "truncated": false
+  },
+  "ext": {},
+  "evalOutput": ""
+}

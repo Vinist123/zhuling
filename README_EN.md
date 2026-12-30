@@ -510,12 +510,22 @@ Features:
 | Phase 7 | ReAct mode | ✅ |
 | Phase 8 | Multi-agent collaboration | ✅ |
 | Phase 9-A | Dependency decision & CI baseline | ✅ |
-| Phase 9-B | Evaluation & regression baseline | ⏳ |
+| Phase 9-B | Evaluation & regression baseline | ✅ |
 | Phase 9-C ~ 9-E | Context compaction / Hooks / Checkpoint | ⏳ |
 | Multimodal support | Optional, deferred | ⏸ |
 
 > From Phase 9 the roadmap shifts to "configuration-driven + production-ready runtime quality":
 > the entry point and engines stay unchanged, new capabilities are declared as optional YAML sections.
+
+### Evaluation & regression baseline (9-B)
+
+Evaluation uses **offline trace replay**: assistant message metadata (`schemaVersion=v1`) is replayed into measurable metrics, then checked against hard assertions and a regression baseline. No LLM, network or database needed.
+
+```bash
+mvn -pl zhuling-app -am test -Dtest=EvalSuiteTest -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+Suites live in `zhuling-app/src/test/resources/eval/suites/`, trace samples in `traces/`, metric snapshots + tolerances in `baselines/`; the full v1 format spec is in `eval/README.md`. CI runs a dedicated `Eval & Regression` job alongside `Build & Test (JDK 21)` as branch protection status checks. Online trace collection (running real Agents) is a follow-up; the format already reserves that path.
 
 ## 🤝 Contributing
 
