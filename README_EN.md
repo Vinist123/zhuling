@@ -511,7 +511,7 @@ Features:
 | Phase 8 | Multi-agent collaboration | ✅ |
 | Phase 9-A | Dependency decision & CI baseline | ✅ |
 | Phase 9-B | Evaluation & regression baseline | ✅ |
-| Phase 9-C ~ 9-E | Context compaction / Hooks / Checkpoint | ⏳ |
+| Phase 9-C | Context compaction & engineering | 🔄 C1 done |
 | Multimodal support | Optional, deferred | ⏸ |
 
 > From Phase 9 the roadmap shifts to "configuration-driven + production-ready runtime quality":
@@ -526,6 +526,27 @@ mvn -pl zhuling-app -am test -Dtest=EvalSuiteTest -Dsurefire.failIfNoSpecifiedTe
 ```
 
 Suites live in `zhuling-app/src/test/resources/eval/suites/`, trace samples in `traces/`, metric snapshots + tolerances in `baselines/`; the full v1 format spec is in `eval/README.md`. CI runs a dedicated `Eval & Regression` job alongside `Build & Test (JDK 21)` as branch protection status checks. Online trace collection (running real Agents) is a follow-up; the format already reserves that path.
+
+### Context compaction & engineering (9-C)
+
+Previously the history was only **tail-truncated**: keep the newest `max-messages` entries within `max-characters`, silently drop everything older — long conversations lost early facts without any trace. 9-C turns this into configurable context assembly:
+
+```yaml
+module:
+  context:
+    max-messages: 20
+    max-characters: 12000
+    context-window-tokens: 128000
+    compaction: layered        # optional; omitted = legacy tail truncation (zero behaviour change)
+    token-budget: 32000        # optional; target token budget that triggers compaction
+    recent-messages: 4         # optional; newest messages kept verbatim, default 4
+```
+
+With `layered`, the newest N messages stay verbatim and older ones become a short excerpt digest placed first. `token-budget` (characters / 4) bounds the total, `max-characters` remains a hard limit. The digest is built by rules (role label + excerpt + dedup + length cap), **no LLM call**, so no extra cost or network dependency. If the recent messages alone exceed the budget, it falls back to tail truncation rather than compressing away the most relevant context.
+
+Contract: `IContextCompactionService` (domain) / `ContextCompactionServiceImpl` (case layer), with `ContextCompactionRequest` / `ContextCompactionResult`. Both synchronous and streaming paths in `ChatServiceImpl` delegate to it; workflow sessions keep their existing empty-history semantics.
+
+Verify: `mvn -pl zhuling-app -am test -Dtest=ContextCompactionServiceImplTest` — includes a control case that independently replicates the old algorithm, proving that omitting the config yields byte-for-byte identical behaviour.
 
 ## 🤝 Contributing
 
