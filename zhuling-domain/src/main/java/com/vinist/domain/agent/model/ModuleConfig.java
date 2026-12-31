@@ -194,19 +194,28 @@ public class ModuleConfig {
     }
 
     /**
-     * 对话历史裁剪策略。
+     * 对话历史裁剪 / 上下文压缩策略。
+     *
+     * <p>9-C 起全部为可选声明：不写 compaction 即走 legacy（原有尾部截断），零行为变化。
      */
     @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
     public static class ContextConfig {
-        /** 最多携带的历史消息条数 */
+        /** 最多携带的历史消息条数（legacy 策略的尾部裁剪上限） */
         private Integer maxMessages;
-        /** 最多携带的历史字符数，未配置时不限制 */
+        /** 最多携带的历史字符数，未配置时不限制；同时作为 layered 的最终硬上限 */
         private Integer maxCharacters;
         /** 模型上下文窗口大小（token 数），未配置时不计算占用比例 */
         private Integer contextWindowTokens;
+
+        /** 压缩策略：legacy（默认，尾部截断）/ layered（分层压缩，规则式摘要，不调 LLM） */
+        private String compaction;
+        /** 目标 token 预算，超出时触发分层压缩；未配置时回退到 maxCharacters */
+        private Integer tokenBudget;
+        /** layered 策略下原样保留的最近消息条数，未配置时默认 4 */
+        private Integer recentMessages;
     }
 
 }

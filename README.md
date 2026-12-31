@@ -243,11 +243,14 @@ module:
       #     MCP_LOG_LEVEL: info
       #   request-timeout-ms: 30000
 
-  # 上下文窗口策略
+  # 上下文窗口策略（后三项为 9-C 可选声明，不写即沿用原有尾部截断）
   context:
     max-messages: 20                           # 最多携带的历史消息条数
     max-characters: 12000                      # 最多携带的历史字符数
     context-window-tokens: 128000              # 模型上下文窗口大小（token 数）
+    # compaction: layered                     # 可选：分层压缩，不写为 legacy 尾部截断
+    # token-budget: 32000                    # 可选：目标 token 预算，超出触发压缩
+    # recent-messages: 4                     # 可选：原样保留的最近消息条数，默认 4
 ```
 
 ### 配置校验规则
@@ -476,7 +479,7 @@ curl -N -X POST http://localhost:8091/api/v1/chat/stream \
 | Phase 8 | 多 Agent 协同 | ✅ |
 | Phase 9-A | 依赖决策与 CI 基线 | ✅ |
 | Phase 9-B | 评测与回归基线 | ✅ |
-| Phase 9-C ~ 9-E | 记忆压缩 / Hooks 门禁 / Checkpoint | ⏳ |
+| Phase 9-C | 记忆压缩与上下文工程 | 🔄 C1 已完成 |
 | 多模态支持 | 可选后置 | ⏸ |
 
 > Phase 9 起按「配置驱动 + 生产可用的运行时质量」重排：入口不变、引擎不变、价值区后移。
@@ -498,6 +501,27 @@ mvn -pl zhuling-app -am test -Dtest=EvalSuiteTest -Dsurefire.failIfNoSpecifiedTe
 | `.../eval/README.md` | 格式规范 v1 与新增用例步骤 |
 
 CI 中对应独立 job `Eval & Regression`，与 `Build & Test (JDK 21)` 共同构成分支保护的 status checks。当前为离线回放；在线采集（真跑 Agent 产出轨迹）格式已预留。
+
+### 🧠 上下文压缩与上下文工程（9-C）
+
+此前历史消息只做**尾部截断**：从最新往前数 `max-messages` 条、累计不超 `max-characters` 字符，更早的直接丢弃，长会话容易"悄悄失忆"。9-C 把它升级成可配置的上下文装配：
+
+```yaml
+module:
+  context:
+    max-messages: 20
+    max-characters: 12000
+    context-window-tokens: 128000
+    compaction: layered        # 可选，不写 = legacy 原有尾部截断（零行为变化）
+    token-budget: 32000        # 可选，目标 token 预算，超出触发压缩
+    recent-messages: 4         # 可选，原样保留的最近消息条数，默认 4
+```
+
+`layered` 策略：**最近 N 条原文 + 早期消息压成一段要点摘录**放在最前面，按 `token-budget`（字符数按 4 估算）控制总量，`max-characters` 作为最终硬上限。摘要由规则生成（角色前缀 + 摘录 + 去重 + 限长），**不调用 LLM**，无额外模型成本与网络依赖。近期原文本身已超预算时降级回尾部裁剪，避免把关键近期信息也压掉。
+
+契约与分层：`IContextCompactionService`（domain 接口）/ `ContextCompactionServiceImpl`（case 层实现），`ContextCompactionRequest` / `ContextCompactionResult` 承载输入输出；`ChatServiceImpl` 同步与流式双路径统一委托。工作流会话仍保持原有空历史语义（多节点各自携带配置）。
+
+验证：`mvn -pl zhuling-app -am test -Dtest=ContextCompactionServiceImplTest`，含一条**独立复刻旧算法**的对照用例，保证不写配置时行为与 9-C 之前逐条一致。
 
 ## 🤝 贡献指南
 

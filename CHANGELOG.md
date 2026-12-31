@@ -17,6 +17,8 @@
 
 ### 新增
 
+- **上下文压缩契约与骨架（2026-12-31，Phase 9-C · C1）**：把 `ChatServiceImpl.limitHistory()` 的尾部截断升格为可装配的上下文契约——新增 `IContextCompactionService`（domain 接口）/ `ContextCompactionServiceImpl`（case 层实现，与 `IWorkflowScheduler` 同构）+ `ContextCompactionRequest` / `ContextCompactionResult`；`ModuleConfig.ContextConfig` 增加三个**可选**声明：`compaction`（默认 legacy）、`token-budget`、`recent-messages`。`legacy` 分支逐行复刻原有算法（带独立复刻旧算法的对照单测），**不写配置即零行为变化**；`layered` 分支为「最近 N 条原文 + 早期规则式要点摘录」，不调用 LLM、无额外模型成本，按 `token-budget`（字符数 / 4 估算）控制总量、`max-characters` 作硬上限，近期原文超预算时降级回尾部裁剪。`ChatServiceImpl` 同步 / 流式双路径统一委托，工作流会话保持原有空历史语义；构造函数新增 `IContextCompactionService` 参数（无测试手动构造，无影响）。新增 `ContextCompactionServiceImplTest` 8 用例；全量 `mvn clean test` **40/40**（原 32 + 新增 8），9-B 评测 `Eval suite=zhuling-regression | passed=3/3` 未被触发（未动 `MessageMetadataKeys` v1 schema）。边界：C1 只交付契约与分层压缩骨架，大结果外移（工具大输出占位）与压缩过程观测落库仍在 C2/C3
+
 - **评测与回归基线（2026-12-30，Phase 9-B）**：新增离线轨迹回放评测层（`zhuling-app/src/test/java/com/vinist/eval/`）——`EvalModels` / `TraceReplay` / `EvalEngine` + `EvalSuiteTest`（JUnit5 动态测试逐 case）/ `EvalEngineTest`（9 个自测）；**只读消费** `MessageMetadataKeys` v1 落库 schema，不新增模块、不改生产代码与采集契约。评测集格式 v1（规范见 `zhuling-app/src/test/resources/eval/README.md`）：suite yml 声明 case + expect 断言，轨迹 fixture 符合 v1 metadata schema（`evalOutput` 承载正文回放补充），baseline JSON 记录指标快照 + 容差（整数型绝对容差、成本型比例容差），**只拦退化、变好不报错**。3 个用例覆盖单 Agent ReAct / 并行工作流 Join / LLM 超时；指标含 status、exitReason、stepCount、totalToolCalls、toolNames、failedToolCount、totalTokens、durationMs、nodeCount、nodeTypes 等；基线指标在轨迹中缺失也会报错，可防采集侧字段被无声改坏。CI 新增 `Eval & Regression` job，与 `Build & Test (JDK 21)` 共同构成 status checks。实测 12/12 通过、suite 3/3。边界：CI 无密钥/网络/DB，为**离线回放**，在线采集（真跑 Agent 产出轨迹）留后续，格式已预留
 
 - **CI 基线与依赖升级（2026-12-30，Phase 9-A）**：新增 `.github/workflows/ci.yml`（push / pull_request 到 master、dev + 手动触发，JDK 21 + Maven 缓存，执行 `mvn -B -ntp clean test`）；`spring-ai-bom` 由 `2.0.1-SNAPSHOT` 升至 `2.1.1` GA（隔离副本实测**零代码适配**、`mvn clean test` 20/20 通过、依赖树确认全部解析为 2.1.1）；`nexus-aliyun` 仓库由 http 改为 https，兼容 GitHub Actions 自带 Maven 3.9 的 HTTP blocker。决策为「**升依赖不换架构**」——只升 BOM，不引入官方 Agent / Session / compaction 抽象，自研 harness 保持独立
@@ -37,8 +39,8 @@
 
 ### 进行中 / 下一批次
 
-- Phase 9-C 记忆压缩与上下文工程（下一批次）：把 `ChatServiceImpl.limitHistory()` 升格成压缩策略链 + token 预算，已有 `ModuleConfig.ContextConfig` 字段可复用
-- ruleset `Protect master` 已生效：`required_status_checks` 填入 `Build & Test (JDK 21)`、`Require a pull request before merging`（approvals=0）、保留 Repository admin 的 `pull_request` bypass；`Eval & Regression` 需待 9-B 提交 push、CI 首次跑过该 job 后再补进列表
+- Phase 9-C 后续批次：C2 大结果外移（工具大输出上下文内占位替换）+ 压缩过程观测；C3 评测 case / fixture / baseline 同步、文档与 PR 合规合并。已拍板决策：首版摘要不调 LLM、`runtime.context` 统一到 `module.context` 扩展、外移首版只做上下文内占位不引入外部存储
+- ruleset `Protect master` 已生效：`required_status_checks` 填入 `Build & Test (JDK 21)` 与 `Eval & Regression`（均绑定 `integration_id=15368`）、`Require a pull request before merging`（approvals=0）；直接 push master 会被拦截，所有改动走 PR
 - CI 首次运行已验证通过（2026-12-30，workflow `CI` 首个 run conclusion=success）
 - 多模态支持暂缓（Spring AI 原生支持，属补基线）
 

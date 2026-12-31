@@ -7,6 +7,7 @@ import com.vinist.domain.agent.model.AgentRuntime;
 import com.vinist.domain.agent.model.MessageMetadataPolicy;
 import com.vinist.domain.agent.model.ModuleConfig;
 import com.vinist.domain.agent.model.ChatTargetType;
+import com.vinist.domain.agent.model.context.ContextCompactionRequest;
 import com.vinist.domain.agent.model.entity.MessageEntity;
 import com.vinist.domain.agent.model.entity.SessionEntity;
 import com.vinist.domain.agent.model.react.ReactExecutionPolicy;
@@ -29,6 +30,7 @@ import com.vinist.domain.agent.model.workflow.WorkflowExitReason;
 import com.vinist.domain.agent.model.workflow.WorkflowRuntime;
 import com.vinist.domain.agent.service.IAgentRuntimeRegistry;
 import com.vinist.domain.agent.service.IChatService;
+import com.vinist.domain.agent.service.IContextCompactionService;
 import com.vinist.domain.agent.service.IConversationStreamEventPublisher;
 import com.vinist.domain.agent.service.IMessageMetadataCollector;
 import com.vinist.domain.agent.service.ISessionService;
@@ -68,6 +70,7 @@ public class ChatServiceImpl implements IChatService {
     private final IAgentExecutionEngine agentExecutionEngine;
     private final IWorkflowConfigService workflowConfigService;
     private final IWorkflowScheduler workflowScheduler;
+    private final IContextCompactionService contextCompactionService;
 
     public ChatServiceImpl(ISessionService sessionService,
                            IMessageMetadataCollector messageMetadataCollector,
@@ -76,7 +79,8 @@ public class ChatServiceImpl implements IChatService {
                            IConversationStreamEventPublisher eventPublisher,
                            IAgentExecutionEngine agentExecutionEngine,
                            IWorkflowConfigService workflowConfigService,
-                           IWorkflowScheduler workflowScheduler) {
+                           IWorkflowScheduler workflowScheduler,
+                           IContextCompactionService contextCompactionService) {
         this.sessionService = sessionService;
         this.messageMetadataCollector = messageMetadataCollector;
         this.turnTelemetryService = turnTelemetryService;
@@ -85,6 +89,7 @@ public class ChatServiceImpl implements IChatService {
         this.agentExecutionEngine = agentExecutionEngine;
         this.workflowConfigService = workflowConfigService;
         this.workflowScheduler = workflowScheduler;
+        this.contextCompactionService = contextCompactionService;
     }
 
     @Override
@@ -100,7 +105,7 @@ public class ChatServiceImpl implements IChatService {
         String systemPrompt = getSystemPrompt(runtime);
         // 加载历史消息（不含当前消息）
         List<MessageEntity> availableHistory = loadHistory(sessionId);
-        List<MessageEntity> history = limitHistory(availableHistory, runtime);
+        List<MessageEntity> history = compactHistory(availableHistory, runtime);
 
         String telemetryPrompt = buildTelemetryPrompt(systemPrompt, history, message);
         TurnTelemetry turnTelemetry = turnTelemetryService.startTurn(
@@ -142,7 +147,7 @@ public class ChatServiceImpl implements IChatService {
                             .flatMapMany(availableHistory -> {
                                 String systemPrompt = workflowMode ? null : getSystemPrompt(runtime);
                                 List<MessageEntity> history = workflowMode
-                                        ? List.of() : limitHistory(availableHistory, runtime);
+                                        ? List.of() : compactHistory(availableHistory, runtime);
                                 String telemetryPrompt = buildTelemetryPrompt(systemPrompt, history, message);
                                 TurnTelemetry turnTelemetry = turnTelemetryService.startTurn(
                                         session.getId(), session.getTargetId(), true, availableHistory.size(), message);
@@ -649,29 +654,23 @@ public class ChatServiceImpl implements IChatService {
         return agentRuntimeRegistry.getRequired(session.getTargetId());
     }
 
-    private List<MessageEntity> limitHistory(List<MessageEntity> history, AgentRuntime runtime) {
-        if (history == null || history.isEmpty()) {
+    /**
+     * 装配本轮上下文（9-C）。
+     *
+     * <p>委托 IContextCompactionService：未声明 compaction 时走 legacy 尾部截断，
+     * 与 9-C 之前行为完全一致；声明 layered 时近期原文 + 早期要点摘录。
+     * 工作流会话没有 AgentRuntime（多节点各自携带配置），保持原有空历史语义。
+     */
+    private List<MessageEntity> compactHistory(List<MessageEntity> history, AgentRuntime runtime) {
+        if (history == null || history.isEmpty() || runtime == null || runtime.getConfig() == null) {
             return List.of();
         }
         ModuleConfig moduleConfig = runtime.getConfig().getModule();
         ModuleConfig.ContextConfig contextConfig = moduleConfig != null ? moduleConfig.getContext() : null;
-        int maxMessages = contextConfig != null && contextConfig.getMaxMessages() != null
-                && contextConfig.getMaxMessages() > 0 ? contextConfig.getMaxMessages() : history.size();
-        int maxCharacters = contextConfig != null && contextConfig.getMaxCharacters() != null
-                && contextConfig.getMaxCharacters() > 0 ? contextConfig.getMaxCharacters() : Integer.MAX_VALUE;
-
-        int characters = 0;
-        int selectedCount = 0;
-        for (int index = history.size() - 1; index >= 0 && selectedCount < maxMessages; index--) {
-            MessageEntity entity = history.get(index);
-            int entityCharacters = entity.getContent() != null ? entity.getContent().length() : 0;
-            if (selectedCount > 0 && characters + entityCharacters > maxCharacters) {
-                break;
-            }
-            characters += entityCharacters;
-            selectedCount++;
-        }
-        return history.subList(history.size() - selectedCount, history.size());
+        return contextCompactionService.compact(ContextCompactionRequest.builder()
+                .history(history)
+                .contextConfig(contextConfig)
+                .build()).getMessages();
     }
 
     private String buildTelemetryPrompt(String systemPrompt, List<MessageEntity> history, String userMessage) {
